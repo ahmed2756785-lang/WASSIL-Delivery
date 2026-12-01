@@ -267,7 +267,7 @@ class CartPage extends StatelessWidget {
           service: Service.food, from: s.cart.map((x) => x.shop.name).join('، '),
           to: s.location, details: s.cart.map((x) => x.shop.name + ' × ' + x.quantity.toString()).join('، '),
         ))), child: const Text('متابعة إلى إتمام الطلب')),
-      ]),
+      ])),
   );
 }
 
