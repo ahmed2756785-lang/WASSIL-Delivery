@@ -74,7 +74,10 @@ class AppState extends ChangeNotifier {
   void logout() { name = 'ضيف وصّل'; email = ''; loggedIn = false; notifyListeners(); }
   void addAddress(String n, String v) { addresses.add(Address(n, v)); notifyListeners(); }
   void addShop(Shop shop) {
-    final found = cart.where((x) => x.shop.name == shop.name).firstOrNull;
+    CartEntry? found;
+    for (final item in cart) {
+      if (item.shop.name == shop.name) { found = item; break; }
+    }
     if (found == null) { cart.add(CartEntry(shop, 1)); } else { found.quantity++; }
     notifyListeners();
   }
