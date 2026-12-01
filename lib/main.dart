@@ -48,6 +48,12 @@ class Address {
   Address(this.name, this.value);
   final String name, value;
 }
+class CartEntry {
+  CartEntry(this.shop, this.quantity);
+  final Shop shop;
+  int quantity;
+  double get lineTotal => shop.fee * quantity;
+}
 class AppState extends ChangeNotifier {
   final shops = const [
     Shop('مطعم مذاق', 'وجبات ومأكولات', 4.8, 500, Icons.lunch_dining),
@@ -56,6 +62,9 @@ class AppState extends ChangeNotifier {
     Shop('متجر الهدايا', 'طرود وهدايا', 4.5, 400, Icons.card_giftcard),
   ];
   final orders = <Order>[];
+  final cart = <CartEntry>[];
+  int get cartCount => cart.fold(0, (sum, item) => sum + item.quantity);
+  double get cartTotal => cart.fold(0.0, (sum, item) => sum + item.lineTotal);
   final addresses = [Address('المنزل', 'صنعاء، شارع حدة'), Address('العمل', 'صنعاء، شارع الزبيري')];
   int tab = 0;
   String name = 'ضيف وصّل', email = '', location = 'صنعاء، اليمن';
@@ -64,6 +73,17 @@ class AppState extends ChangeNotifier {
   void login(String n, String e) { name = n; email = e; loggedIn = true; notifyListeners(); }
   void logout() { name = 'ضيف وصّل'; email = ''; loggedIn = false; notifyListeners(); }
   void addAddress(String n, String v) { addresses.add(Address(n, v)); notifyListeners(); }
+  void addShop(Shop shop) {
+    final found = cart.where((x) => x.shop.name == shop.name).firstOrNull;
+    if (found == null) { cart.add(CartEntry(shop, 1)); } else { found.quantity++; }
+    notifyListeners();
+  }
+  void changeCart(CartEntry item, int delta) {
+    item.quantity += delta;
+    if (item.quantity <= 0) cart.remove(item);
+    notifyListeners();
+  }
+  void clearCart() { cart.clear(); notifyListeners(); }
   Order createOrder(Service s, String from, String to, String details, String payment, double fee) {
     final o = Order('WS-' + DateTime.now().millisecondsSinceEpoch.toString().substring(7), s, from, to, details, payment, fee);
     orders.insert(0, o); tab = 1; notifyListeners(); return o;
@@ -114,6 +134,7 @@ class HomePage extends StatelessWidget {
         const Text('موقع التوصيل', style: TextStyle(color: C.muted, fontSize: 11)),
         InkWell(onTap: () => editLocation(context, s), child: Text(s.location, style: const TextStyle(fontWeight: FontWeight.bold))),
       ])),
+      IconButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CartPage())), icon: Badge(label: Text(s.cartCount.toString()), isLabelVisible: s.cartCount > 0, child: const Icon(Icons.shopping_cart_outlined))),
       IconButton(onPressed: () => msg(context, 'لا توجد إشعارات جديدة'), icon: const Icon(Icons.notifications_none)),
     ])),
     const SizedBox(height: 20),
@@ -140,8 +161,12 @@ class HomePage extends StatelessWidget {
       leading: CircleAvatar(backgroundColor: C.teal.withValues(alpha: .12), child: Icon(shop.icon, color: C.navy)),
       title: Text(shop.name, style: const TextStyle(fontWeight: FontWeight.bold)),
       subtitle: Text(shop.category + '  •  ★ ' + shop.rating.toString()),
-      trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text(shop.fee.toStringAsFixed(0) + ' ر.ي', style: const TextStyle(color: C.teal, fontWeight: FontWeight.bold)), const Text('رسوم التوصيل', style: TextStyle(fontSize: 9, color: C.muted))]),
-      onTap: () => openService(context, Service.food),
+      trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Text(shop.fee.toStringAsFixed(0) + ' ر.ي', style: const TextStyle(color: C.teal, fontWeight: FontWeight.bold)),
+        const Text('رسوم التوصيل', style: TextStyle(fontSize: 9, color: C.muted)),
+        IconButton(onPressed: () { context.read<AppState>().addShop(shop); msg(context, 'تمت إضافة ' + shop.name + ' إلى السلة'); }, icon: const Icon(Icons.add_shopping_cart, color: C.teal)),
+      ]),
+      onTap: () { context.read<AppState>().addShop(shop); msg(context, 'تمت الإضافة إلى السلة'); },
     ))),
   ]));
 }
@@ -208,10 +233,39 @@ class _CheckoutPageState extends State<CheckoutPage> {
     const SizedBox(height: 18),
     ElevatedButton(onPressed: () {
       if (payment != 'الدفع عند الاستلام') { msg(context, 'سيتم تفعيل هذه الوسيلة بعد ربط بوابة الدفع'); return; }
-      final order = context.read<AppState>().createOrder(widget.service, widget.from, widget.to, widget.details, payment, 700);
+      final appState = context.read<AppState>();
+      final order = appState.createOrder(widget.service, widget.from, widget.to, widget.details, payment, 700);
+      appState.clearCart();
       Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => TrackingPage(order: order)), (r) => r.isFirst);
     }, child: const Text('تأكيد الطلب')),
   ]));
+}
+
+class CartPage extends StatelessWidget {
+  const CartPage({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('سلة الطلبات')),
+    body: Consumer<AppState>(builder: (_, s, __) => s.cart.isEmpty
+      ? const Empty(icon: Icons.shopping_cart_outlined, text: 'سلتك فارغة، أضف متجراً من الصفحة الرئيسية')
+      : ListView(padding: const EdgeInsets.all(18), children: [
+        ...s.cart.map((item) => Card(child: ListTile(
+          leading: CircleAvatar(backgroundColor: C.teal.withValues(alpha: .12), child: Icon(item.shop.icon, color: C.navy)),
+          title: Text(item.shop.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text(item.shop.fee.toStringAsFixed(0) + ' ر.ي × ' + item.quantity.toString()),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(onPressed: () => s.changeCart(item, -1), icon: const Icon(Icons.remove_circle_outline)),
+            Text(item.quantity.toString()),
+            IconButton(onPressed: () => s.changeCart(item, 1), icon: const Icon(Icons.add_circle_outline)),
+          ]),
+        ))),
+        Card(child: ListTile(title: const Text('الإجمالي التقديري'), trailing: Text(s.cartTotal.toStringAsFixed(0) + ' ر.ي', style: const TextStyle(fontWeight: FontWeight.w800, color: C.teal)))),
+        ElevatedButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CheckoutPage(
+          service: Service.food, from: s.cart.map((x) => x.shop.name).join('، '),
+          to: s.location, details: s.cart.map((x) => x.shop.name + ' × ' + x.quantity.toString()).join('، '),
+        ))), child: const Text('متابعة إلى إتمام الطلب')),
+      ]),
+  );
 }
 
 class OrdersPage extends StatelessWidget {
