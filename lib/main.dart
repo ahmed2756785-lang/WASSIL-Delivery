@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'operations_hub.dart';
 
 void main() => runApp(ChangeNotifierProvider(create: (_) => AppState(), child: const WassilApp()));
 
@@ -339,6 +340,13 @@ class ProfilePage extends StatelessWidget {
     ...s.addresses.map((a) => Card(child: ListTile(leading: const Icon(Icons.location_on, color: C.teal), title: Text(a.name), subtitle: Text(a.value)))),
     OutlinedButton.icon(onPressed: () => addressDialog(context, s), icon: const Icon(Icons.add_location_alt), label: const Text('إضافة عنوان')),
     const SizedBox(height: 12),
+    Card(child: ListTile(
+      leading: const Icon(Icons.dashboard_customize, color: C.teal),
+      title: const Text('لوحات المندوب والمتجر والإدارة والعروض'),
+      subtitle: const Text('واجهات تشغيل تجريبية ومعلومات التكامل'),
+      trailing: const Icon(Icons.chevron_left),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OperationsHubPage())),
+    )),
     const Card(child: Column(children: [
       ListTile(leading: Icon(Icons.language), title: Text('اللغة'), subtitle: Text('العربية — دعم الإنجليزية ضمن التطوير')),
       Divider(height: 1), ListTile(leading: Icon(Icons.dark_mode_outlined), title: Text('المظهر'), subtitle: Text('الوضع الفاتح')),
